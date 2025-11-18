@@ -1,6 +1,7 @@
 from .eagle import Eagle
+from .errors import EagleError
 
-__all__ = ["Eagle"]
+__all__ = ["Eagle", "EagleError"]
 
 
 ### EAPLE API documents url:
