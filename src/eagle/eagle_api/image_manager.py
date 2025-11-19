@@ -1,8 +1,8 @@
-from .fetcher import EagleApi
+from .runner import EagleAPIRunner
 
 class EagleImage:
 
-    def __init__(self, eagle: EagleApi):
+    def __init__(self, eagle: EagleAPIRunner):
         self.eg = eagle
 
     def add_img_from_json(self, payload):

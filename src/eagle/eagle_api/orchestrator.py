@@ -1,12 +1,20 @@
-from .fetcher import EagleApi
+import logging
+from pathlib import Path
+
+from pydantic import ValidationError, TypeAdapter
+
+from ..types import LibraryInfo, Item
+from ..errors import EagleValidationError
+from .runner import EagleAPIRunner
 from .folder_manager import EagleFolder, EagleFolders
 from .image_manager import EagleImage
 
+logger = logging.getLogger(__name__)
+            
 
-class Eagle:
-
-    def __init__(self, port: int = 41595, raise_on_error: bool = False) -> None:
-        self.eg = EagleApi(port, raise_on_error)
+class EagleAPI:
+    def __init__(self, hostname: str = "localhost", port: int = 41595) -> None:
+        self.eg = EagleAPIRunner(hostname, port)
         self.folder = EagleFolder(self.eg)
         self.folders = EagleFolders(self.eg)
         self.image = EagleImage(self.eg)
@@ -23,6 +31,7 @@ class Eagle:
         """
         取得指定項目的詳細資訊。
         """
+
         response = self.eg.request("item/info", "GET", {"itemId": item_id})
         if response.get("status") == "success":
             return response
@@ -36,31 +45,22 @@ class Eagle:
         """
         return self.eg.request("application/info")
 
-    def get_library_info(self, raise_on_error: bool = False):
+    def get_library_info(self) -> LibraryInfo:
         """
         獲取當前運行的 Eagle 資源庫的詳細信息。
-
-        Returns:
-            dict: 包含資源庫詳細信息的字典。如果請求失敗，返回錯誤信息。
         """
-        data = self.eg.request("library/info", "GET", raise_on_error=raise_on_error)
-        return data
+        endpoint = "library/info"
+        data = self.eg.request(endpoint, "GET")
+        try:
+            return LibraryInfo.model_validate(data)
+        except ValidationError as e:
+            raise EagleValidationError(f"returning invalid data format for endpoint `{endpoint}`") from e
 
-    def get_current_library_path(self) -> str:
+    def get_current_library_path(self) -> Path:
         """
         获取当前 Eagle 资源库的路径。
-
-        Returns:
-            str: 当前资源库的路径。如果请求失败或路径未找到，则返回错误信息。
         """
-        lib_info = self.eg.request("library/info", "GET")
-
-        # 提取资源库路径
-        library_path = lib_info.get("library", {}).get("path")
-        if not library_path:
-            raise ValueError("Library path not found in response.")
-
-        return library_path
+        return self.get_library_info().library.path
 
     def update_item_tags(self, itemId: str, tags: list[str]):
         """
@@ -87,8 +87,8 @@ class Eagle:
         # reverse: bool = False,  # (reverse目前無法使用，API有bug)
         tags: list[str] | None = None,
         folders: list[str] | None = None,
-        raise_on_error: bool | None = False,
-    ):
+        raise_on_error: bool = False,
+    ) -> list[Item]:
         """
         重要的搜尋功能
         使用 /api/item/list 獲取圖片列表。
@@ -128,10 +128,12 @@ class Eagle:
         payload = {k: v for k, v in payload.items() if v is not None}
 
         # 使用通用请求函数
-        return self.eg.request(
+        data = self.eg.request(
             "item/list", "GET", payload, raise_on_error=raise_on_error
         )
 
+        return TypeAdapter(list[Item]).validate_python(data)
+    
     # #### 之後再做
     # def add_items_from_path(self, filePaths: list[str], folderId: str):
     #     """

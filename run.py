@@ -1,7 +1,9 @@
 from flask import Flask
-from routes import register_routes, register_routes_debug
+from flowinone.routes import register_routes, register_routes_debug
 
 app = Flask(__name__)
+
+app
 
 # 註冊所有路由
 register_routes(app)

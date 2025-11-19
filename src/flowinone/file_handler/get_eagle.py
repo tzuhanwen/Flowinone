@@ -5,9 +5,9 @@ from datetime import datetime
 import mimetypes
 from flask import abort
 
-from ..eagle_api import Eagle, EagleError
+from eagle import Eagle, EagleError
 from ..base_types import IMAGE_EXTENSIONS, VIDEO_EXTENSIONS
-from .file_types import DEFAULT_VIDEO_THUMBNAIL_ROUTE
+from .file_types import DEFAULT_VIDEO_THUMBNAIL_PATH
 from .checkers import FileChecker
 from .utils import _normalize_slashes, _human_readable_size
 
@@ -229,128 +229,10 @@ def get_eagle_image_details(item_id):
     return metadata, image_data
 
 
-def get_eagle_folders():
-    """
-    獲取 Eagle API 提供的所有資料夾資訊
-    """
-    try:
-        lib_info = eg.get_library_info(raise_on_error=True)
-    except Exception as e:
-        traceback.print_exc()
-        abort(500, description=str(e))
-
-    metadata = {
-        "name": "All Eagle Folders",
-        "category": "collections",
-        "tags": ["eagle", "folders"],
-        "path": "/EAGLE_folder",
-        "thumbnail_route": DEFAULT_THUMBNAIL_ROUTE,
-        "filesystem_path": eg.get_current_library_path(),
-    }
-
-    data = []
-    for folder in lib_info.get("data", {}).get("folders", []):
-        folder_id = folder.get("id")
-        folder_name = folder.get("name", "Unnamed Folder")
-
-        # 取得 Eagle 資料夾內的縮圖
-        folder_response = eg.list_items(folders=[folder_id])
-        image_items = folder_response.get("data", [])
-        image_items.sort(key=lambda x: x.get("name", ""))
-
-        if image_items:
-            first_image = image_items[0]
-            thumbnail_path = f"/serve_image/{eg.get_current_library_path()}/images/{first_image['id']}.info/{first_image['name']}.{first_image['ext']}"
-        else:
-            DEFAULT_THUMBNAIL_ROUTE
-
-        data.append(
-            {
-                "name": folder_name,
-                "id": folder_id,
-                "url": f"/EAGLE_folder/{folder_id}/",
-                "thumbnail_route": thumbnail_path,
-                "item_path": None,
-                "media_type": "folder",
-                "ext": None,
-            }
-        )
-
-    return metadata, data
 
 
-def _get_eagle_folder_context(folder_id) -> tuple[|None, |None]:
-    """
-    取得指定 Eagle 資料夾及其父資料夾資訊。
-    Returns (current_folder, parent_folder)
-    """
-    try:
-        response = eg.get_library_info(raise_on_error=True)
-    except EagleError as e:
-        return None, None
-
-    folders = response.get("folders", [])
-
-    def _search(nodes, parent=None):
-        for node in nodes:
-            if node.get("id") == folder_id:
-                return node, parent
-            result = _search(node.get("children", []), node)
-            if result is not None:
-                return result
-        return None
-
-    found = _search(folders)
-    if not found:
-        return None, None
-    return found
 
 
-def get_eagle_images_by_folderid(eagle_folder_id: str):
-    """
-    獲取 Eagle API 提供的指定資料夾內的圖片資訊，符合 EAGLE API 格式
-    """
-    try:
-        response = eg.list_items(folders=[eagle_folder_id], raise_on_error=True)
-    except EagleError as e:
-        abort(
-            500,
-            description=f"Failed to fetch images from Eagle folder: {e}",
-        )
-
-    # df = eg.get_folders_df()
-    # row = df[df["id"] == eagle_folder_id]  ###並沒有recursive地找...
-    # if row.empty:
-    #     return []
-    # folder_name = row.iloc[0]["name"]
-    folder_links = []
-    current_folder, parent_folder = _get_eagle_folder_context(eagle_folder_id)
-    if parent_folder:
-        parent_id = parent_folder.get("id")
-        parent_name = parent_folder.get("name", parent_id)
-        if parent_id:
-            folder_links.append(
-                {
-                    "id": parent_id,
-                    "name": parent_name,
-                    "url": f"/EAGLE_folder/{parent_id}/",
-                }
-            )
-
-    folder_name = current_folder.get("name") if current_folder else eagle_folder_id
-
-    metadata = {
-        "name": folder_name,
-        "category": "folder",
-        "tags": [],
-        "path": f"/EAGLE_folder/{eagle_folder_id}",
-        "thumbnail_route": DEFAULT_THUMBNAIL_PATH,
-        "filesystem_path": None,
-        "folders": folder_links,
-    }
-    image_items = response.get("data", [])
-    data = _format_eagle_items(image_items)
-    return metadata, data
 
 
 def get_eagle_images_by_tag(target_tag):

@@ -1,4 +1,7 @@
-from flask import render_template, redirect, url_for
+from flask import (
+    render_template, redirect, url_for
+)
+
 from file_handler import (
     get_chrome_bookmarks,
     get_chrome_youtube_bookmarks,

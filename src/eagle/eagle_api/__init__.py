@@ -1,7 +1,9 @@
-from .eagle import Eagle
-from .errors import EagleError
+from .orchestrator import EagleAPI
+from ..errors import EagleError
 
-__all__ = ["Eagle", "EagleError"]
+eagle_api = EagleAPI()
+
+__all__ = ["EagleError", "eagle_api"]
 
 
 ### EAPLE API documents url:

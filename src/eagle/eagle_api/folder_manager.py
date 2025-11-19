@@ -1,9 +1,9 @@
 import pandas as pd
-from .fetcher import EagleApi
+from .runner import EagleAPIRunner
 
 
 class EagleFolder:
-    def __init__(self, eagle: EagleApi):
+    def __init__(self, eagle: EagleAPIRunner):
         self.eg = eagle
 
     def create(self, folderName: str):  # tags: Optional[List[str]] = None
@@ -53,7 +53,7 @@ class EagleFolder:
 
 
 class EagleFolders:
-    def __init__(self, eagle: EagleApi):
+    def __init__(self, eagle: EagleAPIRunner):
         self.eg = eagle
 
     def get_folders(self):

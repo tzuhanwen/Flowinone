@@ -11,7 +11,7 @@ from flask import (
     redirect,
     url_for,
 )
-from file_handler import (
+from ..file_handler import (
     get_all_folders_info,
     get_folder_images,
     get_image_details,
@@ -119,6 +119,13 @@ def register_routes(app):
                 random_images = random.sample(image_only, min(8, len(image_only)))
             if video_only:
                 random_videos = random.sample(video_only, min(4, len(video_only)))
+
+            try:
+                _, folder_data = eagle_api.get_library_info(raise_on_error=True)
+            
+            except Exception as e:
+                traceback.print_exc()
+                abort(500, description=str(e))
 
             _, folder_data = get_eagle_folders()
             if folder_data:
