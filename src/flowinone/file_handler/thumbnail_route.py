@@ -1,7 +1,7 @@
 import os
 
 from ..base_types import IMAGE_EXTENSIONS
-from .file_types import DEFAULT_THUMBNAIL_PATH, DEFAULT_VIDEO_THUMBNAIL_PATH
+from ..file_types import DEFAULT_THUMBNAIL_PATH, DEFAULT_VIDEO_THUMBNAIL_PATH
 from .checkers import FileChecker
 
 

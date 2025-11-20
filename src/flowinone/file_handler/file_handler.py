@@ -11,7 +11,7 @@ from config import DB_route_internal, DB_route_external, CHROME_BOOKMARK_PATH
 
 from eagle.eagle_api import Eagle
 from .checkers import FileChecker
-from .file_types import DEFAULT_THUMBNAIL_ROUTE, YoutubeVideo, Entry
+from ..file_types import DEFAULT_THUMBNAIL_ROUTE, YoutubeVideo, Entry
 from .utils import _normalize_slashes, _normalize_source, _human_readable_size
 
 eg = Eagle()
@@ -425,56 +425,6 @@ def get_chrome_bookmarks(folder_path=None):
     return metadata, data
 
 
-def get_chrome_youtube_bookmarks():
-    bookmarks = _load_chrome_bookmarks()
-    roots = bookmarks.get("roots", {})
-    results = []
-
-    def _walk(node, path_labels):
-        node_type = node.get("type")
-        if node_type == "folder":
-            label = node.get("name") or "(未命名資料夾)"
-            new_path = path_labels + [label]
-            for child in node.get("children", []):
-                _walk(child, new_path)
-        elif node_type == "url":
-            url = node.get("url")
-            video = YoutubeVideo(url)
-            if video.id is None:
-                return
-            thumbnail = video.thumbnail_url or DEFAULT_THUMBNAIL_ROUTE
-            label = node.get("name") or url
-            results.append(
-                {
-                    "name": label,
-                    "thumbnail_route": thumbnail,
-                    "url": url,
-                    "item_path": url,
-                    "media_type": "bookmark",
-                    "ext": "youtube",
-                    "description": " / ".join(filter(None, path_labels)),
-                }
-            )
-
-    for key in ["bookmark_bar", "other", "synced", "mobile"]:
-        node = roots.get(key)
-        if not node:
-            continue
-        root_label = node.get("name") or key.replace("_", " ").title()
-        _walk(node, [root_label])
-
-    metadata = {
-        "name": "YouTube 書籤",
-        "category": "chrome-youtube",
-        "tags": ["chrome", "youtube", "bookmarks"],
-        "path": "/chrome_youtube/",
-        "thumbnail_route": DEFAULT_THUMBNAIL_PATH,
-        "filesystem_path": CHROME_BOOKMARK_PATH,
-    }
-
-    return metadata, results
-
-
 def _extract_folder_ids(raw_folders):
     """
     將 Eagle 回傳的 folder 資訊整理成 id list。
@@ -702,54 +652,3 @@ def _build_eagle_similar_items(current_item_id, tags, folder_ids, limit=6):
     return similar_items
 
 
-
-def get_subfolders_info(folder_id):
-    """
-    根據指定的 folder_id，取出其 children（子資料夾 id list），
-    並組成符合前端展示格式的 list of dict。
-    """
-    df = eg.folders.get_df()
-
-    # 找出指定 folder row
-    row = df[df["id"] == folder_id]
-    if row.empty:
-        return []
-
-    children_infos = row.iloc[0]["children"]  # 是 list
-    result = []
-
-    for child_info in children_infos:
-        child_id = child_info["id"]
-        # child_row = df[df["id"] == child_info["id"]]
-        # if child_row.empty:
-        # continue
-
-        # child = child_row.iloc[0]
-        sub_name = child_info.get("name", f"(unnamed-{child_id})")
-        path = f"/EAGLE_folder/{child_id}"
-
-        # 嘗試取一張圖作為縮圖
-        folder_response = eg.list_items(folders=[child_id])
-        thumbnail_route = DEFAULT_THUMBNAIL_ROUTE
-        if folder_response.get("status") == "success" and folder_response.get("data"):
-            first_img = folder_response["data"][0]
-            image_id = first_img["id"]
-            image_name = first_img["name"]
-            image_ext = first_img["ext"]
-            base = eagle_api.get_library_info().library.path
-            thumbnail_route = (
-                f"/serve_image/{base}/images/{image_id}.info/{image_name}.{image_ext}"
-            )
-
-        result.append(
-            {
-                "name": f"📁 {sub_name}",
-                "url": path,
-                "thumbnail_route": thumbnail_route,
-                "item_path": None,
-                "media_type": "folder",
-                "ext": None,
-            }
-        )
-
-    return result

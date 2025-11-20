@@ -1,21 +1,17 @@
-from typing import Callable, Iterable, Any
-from functools import partial
-from flask import Flask
+import logging
+from contextlib import contextmanager
+from typing import Generator, TypedDict
+
+from eagle.errors import EagleError
+from eagle.types import Entry
+from yarl import URL
+
+logger = logging.getLogger(__name__)
 
 
-def register_routes(app: Flask, route_handlers: Iterable[tuple[str, Callable]]) -> None:
-    for endpoint_str, handler in route_handlers:
-        app.route(endpoint_str)(handler)
-
-
-class RouteRegistry:
-    routes: list[tuple[str, Callable[..., Any]]]
-
-    def __init__(self) -> None:
-        self.routes = []
-
-    def register(self, route_str: str) -> Callable[[Callable[..., Any]], None]:
-        return partial(self._append_to_registry, route_str)
-
-    def _append_to_registry(self, route_str: str, handler: Callable[..., Any]) -> None:
-        self.routes.append((route_str, handler))
+@contextmanager
+def catch_eagle_errors() -> Generator[None, None, None]:
+    try:
+        yield
+    except EagleError as e:
+        logger.exception(e)

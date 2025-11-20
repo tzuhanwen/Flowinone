@@ -1,7 +1,8 @@
 from enum import Enum
 from typing import TypeAlias
 
-Extension: TypeAlias = str
+from ..eagle_api.types import Extension
+
 
 
 class ImageType(Extension, Enum):

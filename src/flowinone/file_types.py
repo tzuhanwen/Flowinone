@@ -6,9 +6,6 @@ from yarl import URL
 
 MediaType: TypeAlias = Literal["folder", "image", "bookmark"]
 
-DEFAULT_THUMBNAIL_ROUTE = URL("/static/default_thumbnail.svg")
-DEFAULT_VIDEO_THUMBNAIL_ROUTE = URL("/static/default_video_thumbnail.svg")
-
 
 class YoutubeVideo:
 

@@ -136,7 +136,7 @@
     gap: 10px;
   }
 
-  .image-card {
+  .entry-card {
     position: relative;
     overflow: hidden;
     border-radius: 14px;
@@ -146,19 +146,19 @@
     transition: transform 0.2s ease, box-shadow 0.2s ease;
   }
 
-  .image-card:hover {
+  .entry-card:hover {
     transform: translateY(-6px);
     box-shadow: 0 16px 24px rgba(17, 24, 39, 0.12);
   }
 
-  .image-card img {
+  .entry-card img {
     width: 100%;
     height: 220px;
     object-fit: cover;
     display: block;
   }
 
-  .image-card .card-overlay {
+  .entry-card .card-overlay {
     position: absolute;
     inset: auto 0 0 0;
     padding: 10px 14px;
@@ -250,20 +250,20 @@
 
     <!-- Grid View -->
     <div id="gridView" class="gallery-grid is-visible">
-        {% for image in data %}
-        {% set media_type = image.media_type | default('image') %}
+        {% for entry in data %}
+        {% set media_type = entry.media_type | default('entry') %}
         {% set badge_class = 'media-chip folder' if media_type == 'folder' else 'media-chip' %}
         {% if media_type == 'folder' %}
           {% set badge_label = '📁 Folder' %}
         {% else %}
-          {% set badge_label = (image.ext if image.ext else media_type)|upper %}
+          {% set badge_label = (entry.ext if entry.ext else media_type)|upper %}
         {% endif %}
-        <div class="image-card" data-name="{{ image.name|lower }}">
-          {% set is_bookmark = image.media_type == 'bookmark' %}
-          <a href="{{ image.url }}" {% if is_bookmark %}target="_blank" rel="noopener noreferrer"{% endif %}>
+        <div class="entry-card" data-name="{{ entry.name|lower }}">
+          {% set is_bookmark = entry.media_type == 'bookmark' %}
+          <a href="{{ entry.url }}" {% if is_bookmark %}target="_blank" rel="noopener noreferrer"{% endif %}>
             <span class="{{ badge_class }}">{{ badge_label }}</span>
-            <img src="{{ image.thumbnail_route }}" alt="{{ image.name }}">
-            <div class="card-overlay">{{ image.name }}</div>
+            <img src="{{ entry.thumbnail }}" alt="{{ entry.name }}">
+            <div class="card-overlay">{{ entry.name }}</div>
           </a>
         </div>
         {% endfor %}
@@ -271,20 +271,20 @@
 
     <!-- Single Page View -->
     <div id="singlePageView" class="gallery-single">
-        {% for image in data %}
-        {% set media_type = image.media_type | default('image') %}
+        {% for entry in data %}
+        {% set media_type = entry.media_type | default('entry') %}
         {% if media_type != 'folder' %}
           {% set badge_class = 'media-chip' %}
           {% if media_type == 'folder' %}
             {% set badge_label = '📁 Folder' %}
             {% set badge_class = 'media-chip folder' %}
           {% else %}
-            {% set badge_label = (image.ext if image.ext else media_type)|upper %}
+            {% set badge_label = (entry.ext if entry.ext else media_type)|upper %}
           {% endif %}
           <div class="single-item">
             <span class="{{ badge_class }}">{{ badge_label }}</span>
-            <a href="{{ image.url }}" {% if badge_label == 'BOOKMARK' or media_type == 'bookmark' %}target="_blank" rel="noopener noreferrer"{% endif %}>
-              <img src="{{ image.thumbnail_route }}" alt="{{ image.name }}">
+            <a href="{{ entry.url }}" {% if badge_label == 'BOOKMARK' or media_type == 'bookmark' %}target="_blank" rel="noopener noreferrer"{% endif %}>
+              <img src="{{ entry.thumbnail_route }}" alt="{{ entry.name }}">
             </a>
           </div>
         {% endif %}
@@ -292,29 +292,29 @@
     </div>
 
     <div id="linearView" class="gallery-linear">
-        {% for image in data %}
-        {% set media_type = image.media_type | default('image') %}
+        {% for entry in data %}
+        {% set media_type = entry.media_type | default('entry') %}
         {% set badge_class = 'media-chip' %}
         {% if media_type == 'folder' %}
             {% set badge_label = '📁 Folder' %}
             {% set badge_class = 'media-chip folder' %}
         {% else %}
-            {% set badge_label = (image.ext if image.ext else media_type)|upper %}
+            {% set badge_label = (entry.ext if entry.ext else media_type)|upper %}
         {% endif %}
         <div class="linear-strip">
-            <a href="{{ image.url }}" {% if media_type == 'bookmark' %}target="_blank" rel="noopener noreferrer"{% endif %}>
+            <a href="{{ entry.url }}" {% if media_type == 'bookmark' %}target="_blank" rel="noopener noreferrer"{% endif %}>
               <span class="{{ badge_class }}">{{ badge_label }}</span>
-              <img src="{{ image.thumbnail_route }}" alt="{{ image.name }}">
+              <img src="{{ entry.thumbnail_route }}" alt="{{ entry.name }}">
             </a>
             <div class="linear-meta">
-              <h3>{{ image.name }}</h3>
-              {% if image.description %}
-                <p>{{ image.description }}</p>
+              <h3>{{ entry.name }}</h3>
+              {% if entry.description %}
+                <p>{{ entry.description }}</p>
               {% endif %}
               <div class="linear-actions">
-                <a class="toolbar-button" href="{{ image.url }}" {% if media_type == 'bookmark' %}target="_blank" rel="noopener noreferrer"{% endif %}>開啟</a>
+                <a class="toolbar-button" href="{{ entry.url }}" {% if media_type == 'bookmark' %}target="_blank" rel="noopener noreferrer"{% endif %}>開啟</a>
                 {% if media_type != 'folder' and media_type != 'bookmark' %}
-                  <a class="toolbar-button" href="{{ image.thumbnail_route }}" download>下載</a>
+                  <a class="toolbar-button" href="{{ entry.thumbnail_route }}" download>下載</a>
                 {% endif %}
               </div>
             </div>

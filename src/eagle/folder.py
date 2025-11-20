@@ -1,80 +1,110 @@
-from typing import Any
+from dataclasses import dataclass
+from pathlib import Path
+from typing import TypeAlias
 
-from flask import abort
-
-from .eagle_api import EagleAPI
+from .eagle_api import EagleAPI, SearchPayload
+from .eagle_api.types import FolderBase, Folder, Id
+from .types import Entry, FetchResult, MediaType, FolderEntry
 from .errors import EagleError
 
+# ParentFolder: TypeAlias = Folder
 
-def get_folders(eagle_api: EagleAPI) -> Any:
+
+def get_folders(eagle_api: EagleAPI) -> FetchResult[dict[Id, Entry]]:
     """
     獲取 Eagle API 提供的所有資料夾資訊
     """
     lib_info = eagle_api.get_library_info()
+    lib_path = lib_info.library.path
         
-    
-    data = []
+    folders: dict[Id, Entry] = {}
     for folder in lib_info.folders:
+        entry = _build_folder_entry(folder, lib_path, eagle_api)
+        folders[folder.id] = entry
+
+    return FetchResult(lib_info.library.path, folders)
+
+
+def get_folder(folder_id: Id, eagle_api: EagleAPI) -> FetchResult[FolderEntry]:
+    
+    lib_info = eagle_api.get_library_info()
+    lib_path = lib_info.library.path
+
+    folder: Folder | None = None
+    for candidate_folder in lib_info.folders:
+        if candidate_folder.id != folder_id:
+            continue
+        folder = candidate_folder
+        break
         
-        folder_name = folder.name if folder.name is not None else "Unnamed Folder"
+    if folder is None:
+        raise EagleError(f"no folder with folder_id `{folder_id}`")
 
-        # 取得 Eagle 資料夾內的縮圖
-        image_items = eagle_api.list_items(folders=[folder.id])
-        image_items.sort(key=lambda x: x.name)
+    entry = _build_folder_entry(folder, lib_path, eagle_api)
 
-        if image_items:
-            first_image = image_items[0]
-            thumbnail_route = f"/serve_image/{lib_info.library.path}/images/{first_image.id}.info/{first_image.name}.{first_image.ext}"
-        else:
-            DEFAULT_THUMBNAIL_ROUTE
-
-        data.append(
-            {
-                "name": folder_name,
-                "id": folder.id,
-                "url": f"/EAGLE_folder/{folder.id}/",
-                "thumbnail_route": thumbnail_route,
-                "item_path": None,
-                "media_type": "folder",
-                "ext": None,
-            }
-        )
-
-    metadata = {
-        "name": "All Eagle Folders",
-        "category": "collections",
-        "tags": ["eagle", "folders"],
-        "path": "/EAGLE_folder",
-        "thumbnail_route": DEFAULT_THUMBNAIL_ROUTE,
-        "filesystem_path": eagle_api.get_library_info().library.path,
+    items = eagle_api.search(SearchPayload(folders=[folder.id]))
+    subfolder_entries = {
+        subfolder.id: _build_folder_entry(subfolder, lib_path, eagle_api) 
+        for subfolder in folder.children
     }
 
-    return metadata, data
+    children = subfolder_entries | {
+        item.id: Entry.from_api(item, lib_path) for item in items
+    }
+
+    folder_entry =  FolderEntry.from_entry(
+        entry,
+        children=children
+    )
+
+    return FetchResult(
+        lib_path,
+        folder_entry,
+    )
+
+def _build_folder_entry(folder: FolderBase, lib_path: Path, eagle_api: EagleAPI) -> Entry:
+    
+    items = eagle_api.search(SearchPayload(folders=[folder.id]))
+
+    # TODO: 自選資料夾封面
+    # items.sort(key=lambda x: x.name)
+
+    thumbnail_path: Path | None = None
+    if items:
+        thumbnail_path = Entry.from_api(items[0], lib_path).thumbnail_path
+
+    return Entry(
+        name=folder.name,
+        id=folder.id,
+        thumbnail_path=thumbnail_path,
+        media_type=MediaType.FOLDER,
+        ext=None
+    )
 
 
+# def get_folder_contexts(
+#     folder_id: Id, eagle_api: EagleAPI
+# ) -> tuple[Folder, ParentFolder | None] | tuple[None, None]:
+#     """
+#     取得指定 Eagle 資料夾及其父資料夾資訊。
+#     Returns (current_folder, parent_folder)
+#     """
+#     try:
+#         lib_info = eagle_api.get_library_info()
+#     except EagleError as e:
+#         return None, None
 
-def get_eagle_folder_context(folder_id, eagle_api: EagleAPI) -> tuple[|None, |None]:
-    """
-    取得指定 Eagle 資料夾及其父資料夾資訊。
-    Returns (current_folder, parent_folder)
-    """
-    try:
-        response = eagle_api.get_library_info()
-    except EagleError as e:
-        return None, None
+#     return _search_folder(folder_id, lib_info.folders, None)
 
-    folders = response.get("folders", [])
 
-    def _search(nodes, parent=None):
-        for node in nodes:
-            if node.get("id") == folder_id:
-                return node, parent
-            result = _search(node.get("children", []), node)
-            if result is not None:
-                return result
-        return None
-
-    found = _search(folders)
-    if not found:
-        return None, None
-    return found
+# def _search_folder(
+#     target_folder_id: Id, folders: list[Folder], parent: Folder | None
+# ) -> tuple[Folder, ParentFolder | None] | tuple[None, None]:
+    
+#     for folder in folders:
+#         if folder.id == target_folder_id:
+#             return folder, parent
+#         result = _search_folder(target_folder_id, folder.children, folder)
+#         if result[0] is not None:
+#             return result
+#     return None, None

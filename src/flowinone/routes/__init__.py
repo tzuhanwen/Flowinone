@@ -11,20 +11,27 @@ from flask import (
     redirect,
     url_for,
 )
-from ..file_handler import (
-    get_all_folders_info,
-    get_folder_images,
-    get_image_details,
-    get_video_details,
-    get_eagle_folders,
-    get_eagle_tags,
-    search_eagle_items,
-    get_eagle_stream_items,
-)
+# from ..file_handler import (
+#     get_all_folders_info,
+#     get_folder_images,
+#     get_image_details,
+#     get_video_details,
+#     get_eagle_folders,
+#     get_eagle_tags,
+#     search_eagle_items,
+#     get_eagle_stream_items,
+# )
 from config import DB_route_internal, DB_route_external
 
 from . import chrome, eagle
-from .utils import register_routes as utils_register_routes
+
+
+
+#
+from .root import router as root_router
+from .eagle import app as eagle_app
+
+__all__ = ["root_router", "eagle_app"]
 
 
 def _path_is_within_roots(target_path, roots):
@@ -86,118 +93,7 @@ def register_routes(app):
     註冊 Flask 路由
     """
 
-    utils_register_routes(app, chrome.reg.routes)
-    utils_register_routes(app, eagle.reg.routes)
-
-    @app.route("/")
-    def index():
-        """探索 Eagle 資料庫的首頁推薦"""
-
-        hero_item = None
-        featured_media = []
-        random_images = []
-        random_videos = []
-        random_folders = []
-        eagle_tags = []
-        curated_clusters = []
-
-        try:
-            hero_payload = get_eagle_stream_items(offset=0, limit=10)
-            if hero_payload:
-                hero_item = hero_payload[0]
-                featured_media = hero_payload[1:5]
-
-            image_payload = get_eagle_stream_items(offset=20, limit=40)
-            image_only = [
-                item for item in image_payload if item.get("media_type") == "image"
-            ]
-            video_only = [
-                item for item in image_payload if item.get("media_type") == "video"
-            ]
-
-            if image_only:
-                random_images = random.sample(image_only, min(8, len(image_only)))
-            if video_only:
-                random_videos = random.sample(video_only, min(4, len(video_only)))
-
-            try:
-                _, folder_data = eagle_api.get_library_info(raise_on_error=True)
-            
-            except Exception as e:
-                traceback.print_exc()
-                abort(500, description=str(e))
-
-            _, folder_data = get_eagle_folders()
-            if folder_data:
-                random_folders = random.sample(folder_data, min(6, len(folder_data)))
-
-            tag_metadata, tag_data = get_eagle_tags()
-            eagle_tags = (
-                random.sample(tag_data, min(20, len(tag_data))) if tag_data else []
-            )
-
-            if folder_data:
-                clusters_map = {}
-                for folder in folder_data:
-                    prefix = folder.get("name", "").split()[0]
-                    if not prefix:
-                        continue
-                    clusters_map.setdefault(prefix, []).append(folder)
-
-                for key, items in clusters_map.items():
-                    if len(items) < 2:
-                        continue
-                    curated_clusters.append(
-                        {"title": f"{key} 精選合集", "items": items[:5]}
-                    )
-
-            random.shuffle(curated_clusters)
-            curated_clusters = curated_clusters[:3]
-
-        except Exception:
-            pass
-
-        return render_template(
-            "index.html",
-            hero_item=hero_item,
-            featured_media=featured_media,
-            random_images=random_images,
-            random_videos=random_videos,
-            random_folders=random_folders,
-            eagle_tags=eagle_tags,
-            curated_clusters=curated_clusters,
-        )
-
-    @app.route("/open_path/")
-    def open_filesystem_path():
-        """Open the requested path in the local file manager."""
-        raw_path = request.args.get("path")
-        if not raw_path:
-            abort(400)
-
-        decoded_path = os.path.abspath(unquote(raw_path))
-        if not os.path.exists(decoded_path):
-            abort(404)
-
-        allowed_roots = [DB_route_external, DB_route_internal]
-        if not _path_is_within_roots(decoded_path, allowed_roots):
-            abort(403)
-
-        target_directory = (
-            decoded_path
-            if os.path.isdir(decoded_path)
-            else os.path.dirname(decoded_path)
-        )
-        if not target_directory:
-            abort(404)
-
-        try:
-            _open_in_file_manager(target_directory)
-        except Exception as exc:
-            abort(500, description=f"Failed to open path: {exc}")
-
-        return redirect(request.referrer or url_for("index"))
-
+    
     @app.route("/both/<path:folder_path>/")
     def view_both(folder_path):
         """
@@ -221,12 +117,7 @@ def register_routes(app):
         metadata, data = get_folder_images(folder_path)
         return render_template("view_slide.html", metadata=metadata, data=data)
 
-    @app.route("/collections/")
-    def view_collections():
-        """顯示 DB main 目錄，使用 view_both 版型"""
-        source = request.args.get("src", "external")
-        metadata, data = get_all_folders_info(source)
-        return render_template("view_both.html", metadata=metadata, data=data)
+
 
     @app.route("/serve_image/<path:image_path>")
     def serve_image_by_full_path(image_path):

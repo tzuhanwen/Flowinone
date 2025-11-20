@@ -7,7 +7,7 @@ from flask import abort
 
 from eagle import Eagle, EagleError
 from ..base_types import IMAGE_EXTENSIONS, VIDEO_EXTENSIONS
-from .file_types import DEFAULT_VIDEO_THUMBNAIL_PATH
+from ..file_types import DEFAULT_VIDEO_THUMBNAIL_PATH
 from .checkers import FileChecker
 from .utils import _normalize_slashes, _human_readable_size
 
@@ -230,45 +230,6 @@ def get_eagle_image_details(item_id):
 
 
 
-
-
-
-
-
-def get_eagle_images_by_tag(target_tag):
-    """
-    從 Eagle API 獲取所有帶有指定標籤的圖片，符合 EAGLE API 格式。
-
-    Args:
-        target_tag (str): 要查詢的標籤。
-
-    Returns:
-        (metadata, data): 以符合 EAGLE API 樣式的 `metadata` 與 `data`
-    """
-    # 從 Eagle API 獲取帶有該標籤的圖片
-    try:
-        # TODO: implement raise_on_error on list_items
-        items = eg.list_items(tags=[target_tag], orderBy="CREATEDATE")
-    except Exception:
-        traceback.print_exc()
-        abort(500, description=f"Error fetching images with tag `{target_tag}`")
-
-    # 設定 metadata
-    metadata = {
-        "name": f"Images with Tag: {target_tag}",
-        "category": "tag",
-        "tags": [target_tag],
-        "path": f"/EAGLE_tag/{target_tag}",
-        "thumbnail_route": DEFAULT_THUMBNAIL_ROUTE,
-        "filesystem_path": None,
-    }
-
-    if items is None:
-        items = []
-    data = _format_eagle_items(items)
-    return metadata, data
-
-
 def get_eagle_tags():
     """
     從 Eagle API 取得所有標籤資訊，整理給前端使用。
@@ -337,22 +298,3 @@ def search_eagle_items(keyword, limit=120):
     }
 
     return metadata, data
-
-
-def get_eagle_stream_items(offset=0, limit=30):
-    """
-    取得 Eagle 圖片/影片串流用的項目清單。
-    """
-    try:
-        response = eg.list_items(limit=limit, offset=offset, orderBy="CREATEDATE")
-    except Exception as exc:
-        abort(500, description=f"Failed to fetch Eagle stream items: {exc}")
-
-    if response.get("status") != "success":
-        abort(
-            500,
-            description=f"Failed to fetch Eagle stream items: {response.get('data')}",
-        )
-
-    raw_items = response.get("data", []) or []
-    return _format_eagle_items(raw_items)
